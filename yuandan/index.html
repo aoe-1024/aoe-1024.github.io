@@ -113,17 +113,17 @@
 
   <section class="card">
     <h2>🧧 给王宇烽留言</h2>
-    <p>新年祝福、想说的话，都写在这里吧。不用注册，填个昵称就能发，留言会贴到下面的祝福墙上。</p>
+    <p>新年祝福、想说的话，都写在这里吧。不用注册，填个昵称就能发。留言只有王宇烽本人能看到，其他人看不到，放心写。</p>
     <form id="form">
       <input id="name" maxlength="20" placeholder="你的昵称（不填就叫「热心网友」）" autocomplete="off">
       <textarea id="text" maxlength="300" placeholder="写一句新年祝福吧，比如：元旦快乐，新的一年一起加油！" required></textarea>
-      <button id="submit" type="submit">贴到祝福墙上 🧨</button>
+      <button id="submit" type="submit">发送留言 🧨</button>
       <div id="status"></div>
     </form>
   </section>
 
-  <section class="card">
-    <h2>🏮 祝福墙</h2>
+  <section class="card" id="wallCard" style="display:none">
+    <h2>🏮 收到的留言（只有你能看到）</h2>
     <p id="wallHint">正在加载留言…</p>
     <div class="wall" id="wall"></div>
   </section>
@@ -131,7 +131,7 @@
   <footer>
     <div class="fu"><span>福</span></div>
     <div>一元复始，万象更新 · 2027 元旦</div>
-    <div>留言发不出去？<a id="ghLink" href="https://github.com/aoe-1024/aoe-1024.github.io/issues/new?title=%5B%E5%85%83%E6%97%A6%E7%95%99%E8%A8%80%5D&body=%E5%85%83%E6%97%A6%E5%BF%AB%E4%B9%90%EF%BC%81" target="_blank" rel="noopener">点这里用 GitHub 留言</a></div>
+    <div>留言只有王宇烽本人能看到 🔒</div>
   </footer>
 </div>
 
@@ -196,11 +196,11 @@ const wall = document.getElementById("wall"), wallHint = document.getElementById
 function esc(s){ const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
 function render(list) {
   if (!list.length) {
-    wall.innerHTML = '<div class="empty">祝福墙还空着，来贴第一张吧 🧧</div>';
-    wallHint.textContent = "还没有留言，快来抢沙发。";
+    wall.innerHTML = '<div class="empty">还没有收到留言</div>';
+    wallHint.textContent = "暂时没有留言。";
     return;
   }
-  wallHint.textContent = "已经有 " + list.length + " 条祝福啦，谢谢大家 ❤️";
+  wallHint.textContent = "已经收到 " + list.length + " 条留言 ❤️";
   wall.innerHTML = list.map(m => {
     const t = new Date(m.ts);
     const when = (t.getMonth()+1) + "月" + t.getDate() + "日 " +
@@ -209,13 +209,16 @@ function render(list) {
       '<div class="meta"><span>— ' + esc(m.name || "热心网友") + '</span><span>' + when + '</span></div></div>';
   }).join("");
 }
+const KEY = new URLSearchParams(location.search).get("key");
 async function load() {
+  if (!KEY) return; // 访客看不到留言，只有带钥匙的王宇烽能看
+  document.getElementById("wallCard").style.display = "";
   try {
-    const r = await fetch(API + "/api/messages");
+    const r = await fetch(API + "/api/messages", {headers: {"x-admin-key": KEY}});
     if (!r.ok) throw new Error(r.status);
     render(await r.json());
   } catch (e) {
-    wallHint.textContent = "留言加载失败，可能是网络问题，刷新试试；也可以用页面底部的 GitHub 通道留言。";
+    wallHint.textContent = "留言加载失败，钥匙可能不对或网络问题，刷新试试。";
     wall.innerHTML = "";
   }
 }
@@ -227,7 +230,7 @@ document.getElementById("form").addEventListener("submit", async e => {
   const text = document.getElementById("text").value.trim();
   if (!text) return;
   const btn = document.getElementById("submit");
-  btn.disabled = true; statusEl.textContent = "正在贴上去…";
+  btn.disabled = true; statusEl.textContent = "正在发送…";
   try {
     const r = await fetch(API + "/api/messages", {
       method: "POST", headers: {"content-type": "application/json"},
@@ -236,11 +239,11 @@ document.getElementById("form").addEventListener("submit", async e => {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(data.error || ("发送失败（" + r.status + "）"));
     document.getElementById("text").value = "";
-    statusEl.textContent = "贴上啦！谢谢你的祝福 🎉";
+    statusEl.textContent = "发送成功！王宇烽会看到的，谢谢你的祝福 🎉";
     boom(innerWidth/2, innerHeight*0.35);
-    render(data);
+    if (KEY) load();
   } catch (err) {
-    statusEl.textContent = "没发出去：" + err.message + "。可以试试页面底部的 GitHub 留言通道。";
+    statusEl.textContent = "没发出去：" + err.message + "。换个网络再试试。";
   } finally { btn.disabled = false; }
 });
 </script>
